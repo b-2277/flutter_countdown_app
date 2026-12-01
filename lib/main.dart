@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import 'core/theme/app_theme.dart';
 import 'data/repositories/activity_type_repo.dart';
 import 'data/repositories/time_record_repo.dart';
-import 'data/repositories/todo_repo.dart'; // 👈 确保引入了 TodoRepo
+import 'data/repositories/todo_repo.dart';
 
 import 'features/timer/timer_screen.dart';
 import 'features/statistics/statistics_screen.dart';
@@ -11,28 +11,24 @@ import 'features/category/category_screen.dart';
 import 'features/goal/goal_screen.dart';
 import 'features/setting/setting_screen.dart';
 
-
-// 核心修改：变成 async 方法
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized(); // 确保绑定初始化
+  WidgetsFlutterBinding.ensureInitialized();
 
-  // 实例化并加载数据
   final activityRepo = ActivityTypeRepo();
   await activityRepo.init();
 
   final timeRepo = TimeRecordRepo();
   await timeRepo.init();
 
-  final todoRepo = TodoRepo(); // 👈 新增
-  await todoRepo.init();       // 👈 新增
+  final todoRepo = TodoRepo();
+  await todoRepo.init();
 
   runApp(
     MultiProvider(
       providers: [
-        // 使用 .value 把加载好数据的实例传进去
         ChangeNotifierProvider.value(value: activityRepo),
         ChangeNotifierProvider.value(value: timeRepo),
-        ChangeNotifierProvider.value(value: todoRepo), // 👈 注入
+        ChangeNotifierProvider.value(value: todoRepo),
       ],
       child: const MyApp(),
     ),
@@ -62,10 +58,27 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _selectedIndex = 0;
-
-  // 使用 late 修饰，因为它要在 initState 里才能初始化
   late final List<Widget> _pages;
 
+  @override
+  void initState() {
+    super.initState();
+    // 👇 救命的初始化在这里！
+    _pages = [
+      const TimerScreen(),
+      const StatisticsScreen(),
+      const CategoryScreen(),
+      GoalScreen(
+        onTaskStarted: () {
+          // 当在目标页点击开始时，自动跳转到活动页 (索引 0)
+          setState(() {
+            _selectedIndex = 0;
+          });
+        },
+      ),
+      const SettingScreen(),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {

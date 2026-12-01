@@ -19,30 +19,22 @@ class CategoryScreen extends StatelessWidget {
         itemCount: types.length,
         itemBuilder: (context, index) {
           final type = types[index];
-
-          // 核心：使用 Dismissible 实现左滑删除
           return Dismissible(
             key: Key(type.id),
-            direction: DismissDirection.endToStart, // 只允许从右向左滑
+            direction: DismissDirection.endToStart,
             background: Container(
               color: Colors.red,
               alignment: Alignment.centerRight,
               padding: const EdgeInsets.only(right: 24),
               child: const Icon(Icons.delete, color: Colors.white, size: 32),
             ),
-            onDismissed: (direction) {
-              // 滑动删除后的逻辑
-              repo.remove(type.id);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('已删除 "${type.name}"'), duration: const Duration(seconds: 1)),
-              );
-            },
+            onDismissed: (direction) => repo.remove(type.id),
             child: Material(
-              color: Colors.white, // 必须有底色，否则滑动时下面会透出来
+              color: Colors.white,
               child: InkWell(
-                onTap: () => _navigateToEdit(context, repo, type), // 点击进入编辑
+                onTap: () => _navigateToEdit(context, repo, type),
                 child: AppListRow(
-                  icon: type.icon,
+                  icon: type.icon, // AppListRow 内部会自动处理
                   iconColor: type.color,
                   title: type.name,
                 ),
@@ -75,7 +67,7 @@ class CategoryScreen extends StatelessWidget {
         if (existingType == null) {
           repo.add(result);
         } else {
-          repo.update(result); // 更新修改后的类别
+          repo.update(result);
         }
       }
     }

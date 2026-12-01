@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:uuid/uuid.dart';
 import '../../data/models/activity_type.dart';
+import '../../core/widgets/smart_icon.dart';
 import 'icon_picker_screen.dart';
 import 'color_picker_dialog.dart';
 
@@ -17,7 +18,7 @@ class CategoryEditScreen extends StatefulWidget {
 class _CategoryEditScreenState extends State<CategoryEditScreen> {
   late TextEditingController _nameController;
   late Color _selectedColor;
-  late IconData _selectedIcon;
+  dynamic _selectedIcon; // 👈 改成 dynamic 万能口袋
   int _targetMinutes = 25;
 
   @override
@@ -40,9 +41,7 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (bottomSheetContext) {
         return SizedBox(
           height: 300,
@@ -60,9 +59,7 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
                     const Text("设置倒计时", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     TextButton(
                       onPressed: () {
-                        setState(() {
-                          _targetMinutes = tempMinutes == 0 ? 1 : tempMinutes;
-                        });
+                        setState(() => _targetMinutes = tempMinutes == 0 ? 1 : tempMinutes);
                         Navigator.pop(bottomSheetContext);
                       },
                       child: const Text("确定", style: TextStyle(fontSize: 16)),
@@ -99,20 +96,15 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
         ),
         title: const Text("类别"),
         actions: [
-          // 👇 核心修改：把删除按钮放在右上角，极度直观
           if (isEditing)
             IconButton(
               icon: const Icon(Icons.delete_outline, color: Colors.white),
-              onPressed: () {
-                // 返回 'delete' 字符串告诉上一页要删除
-                Navigator.pop(context, 'delete');
-              },
+              onPressed: () => Navigator.pop(context, 'delete'),
             ),
           IconButton(
             icon: const Icon(Icons.check),
             onPressed: () {
               if (_nameController.text.trim().isEmpty) return;
-
               final newType = ActivityType(
                 id: isEditing ? widget.existingType!.id : const Uuid().v4(),
                 name: _nameController.text.trim(),
@@ -169,16 +161,21 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
                     const SizedBox(height: 8),
                     GestureDetector(
                       onTap: () async {
-                        final newIcon = await Navigator.push<IconData>(
+                        final newIcon = await Navigator.push<dynamic>(
                           context,
-                          MaterialPageRoute<IconData>(builder: (context) => const IconPickerScreen()),
+                          MaterialPageRoute(builder: (context) => const IconPickerScreen()),
                         );
-                        if (newIcon != null) setState(() => _selectedIcon = newIcon);
+                        if (newIcon != null) {
+                          setState(() {
+                            _selectedIcon = newIcon; // 👈 直接存，不强转
+                          });
+                        }
                       },
                       child: Container(
                         width: 60, height: 60, alignment: Alignment.center,
                         decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300)),
-                        child: Icon(_selectedIcon, color: _selectedColor, size: 36),
+                        // 用 SmartIcon 同时兼容 Material / Font Awesome，避免强转崩溃
+                        child: SmartIcon(_selectedIcon, color: _selectedColor, size: 36),
                       ),
                     ),
                   ],

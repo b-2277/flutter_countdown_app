@@ -94,7 +94,7 @@ class IconPickerScreen extends StatelessWidget {
                 color: Colors.transparent,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(12),
-                  onTap: () => Navigator.pop(context, item),
+                  onTap: () => Navigator.pop(context, item as dynamic), // 强行无视类型检查
                   child: Padding(
                     padding: const EdgeInsets.all(8.0),
                     child: FaIcon(

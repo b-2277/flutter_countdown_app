@@ -1,22 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/repositories/todo_repo.dart';
+import '../../core/widgets/smart_icon.dart'; // 👈 引入
 import 'todo_edit_screen.dart';
 
 class GoalScreen extends StatelessWidget {
-  // 👇 接收来自 main.dart 的跳转回调
   final VoidCallback onTaskStarted;
 
   const GoalScreen({super.key, required this.onTaskStarted});
 
   void _triggerTask(BuildContext context, TodoRepo repo, TodoItem todo) {
-    // 1. 在后台启动倒计时
     repo.onStartTask?.call(todo.id, todo.title, todo.targetMinutes, todo.icon, todo.color);
-
-    // 2. 触发跳转，瞬间切回活动页
-    Future.microtask(() {
-      onTaskStarted();
-    });
+    Future.microtask(() => onTaskStarted());
   }
 
   @override
@@ -50,13 +45,11 @@ class GoalScreen extends StatelessWidget {
               child: const Icon(Icons.delete, color: Colors.white),
             ),
             onDismissed: (_) => repo.remove(todo.id),
-            // 👇 核心修改：使用 ListTile 的 onTap 取代 GestureDetector，让整行都能点
             child: ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-              leading: Icon(todo.icon, color: todo.color, size: 32),
+              leading: SmartIcon(todo.icon, color: todo.color, size: 32), // 👈 换成了 SmartIcon
               title: Text(todo.title, style: const TextStyle(fontSize: 18, color: Colors.black87)),
               subtitle: Text("${todo.targetMinutes} 分钟", style: const TextStyle(fontSize: 13, color: Colors.grey)),
-              // 👇 彻底删掉了 trailing 里的那个小圆圈
               onTap: () => _triggerTask(context, repo, todo),
             ),
           );

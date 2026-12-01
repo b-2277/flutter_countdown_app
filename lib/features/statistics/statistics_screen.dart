@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/repositories/time_record_repo.dart';
 import '../../data/models/time_record.dart';
+import '../../core/widgets/smart_icon.dart';
 
 class StatisticsScreen extends StatefulWidget {
   const StatisticsScreen({super.key});
@@ -216,7 +217,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           padding: const EdgeInsets.all(24.0),
           child: Row(
             children: [
-              Icon(record.activityType.icon, color: record.activityType.color, size: 40),
+              SmartIcon(record.activityType.icon, color: record.activityType.color, size: 40),
               const SizedBox(width: 16),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -245,7 +246,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-        leading: Icon(record.activityType.icon, color: record.activityType.color, size: 32),
+        leading: SmartIcon(record.activityType.icon, color: record.activityType.color, size: 32),
         title: Text(record.activityType.name, style: const TextStyle(fontSize: 16, color: Colors.black87)),
         subtitle: Text("$startTimeStr 开始", style: const TextStyle(fontSize: 13, color: Colors.grey)),
         trailing: Text(

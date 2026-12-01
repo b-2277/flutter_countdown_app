@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:uuid/uuid.dart';
 import '../../data/repositories/todo_repo.dart';
+import '../../core/widgets/smart_icon.dart';
 import '../category/icon_picker_screen.dart';
 import '../category/color_picker_dialog.dart';
 
@@ -15,15 +16,15 @@ class TodoEditScreen extends StatefulWidget {
 class _TodoEditScreenState extends State<TodoEditScreen> {
   late TextEditingController _nameController;
   late Color _selectedColor;
-  late IconData _selectedIcon;
+  dynamic _selectedIcon; // 👈 改成 dynamic 万能口袋
   int _targetMinutes = 25;
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController();
-    _selectedColor = const Color(0xFF5F5B99); // 默认紫色
-    _selectedIcon = Icons.search; // 默认图标
+    _selectedColor = const Color(0xFF5F5B99);
+    _selectedIcon = Icons.search;
   }
 
   @override
@@ -95,7 +96,6 @@ class _TodoEditScreenState extends State<TodoEditScreen> {
             onPressed: () {
               if (_nameController.text.trim().isEmpty) return;
 
-              // 组装数据并返回
               final newTodo = TodoItem(
                 id: const Uuid().v4(),
                 title: _nameController.text.trim(),
@@ -152,16 +152,20 @@ class _TodoEditScreenState extends State<TodoEditScreen> {
                     const SizedBox(height: 8),
                     GestureDetector(
                       onTap: () async {
-                        final newIcon = await Navigator.push<IconData>(
+                        final newIcon = await Navigator.push<dynamic>(
                           context,
-                          MaterialPageRoute<IconData>(builder: (context) => const IconPickerScreen()),
+                          MaterialPageRoute(builder: (context) => const IconPickerScreen()),
                         );
-                        if (newIcon != null) setState(() => _selectedIcon = newIcon);
+                        if (newIcon != null) {
+                          setState(() {
+                            _selectedIcon = newIcon;
+                          });
+                        }
                       },
                       child: Container(
                         width: 60, height: 60, alignment: Alignment.center,
                         decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300)),
-                        child: Icon(_selectedIcon, color: _selectedColor, size: 36),
+                        child: SmartIcon(_selectedIcon, color: _selectedColor, size: 36),
                       ),
                     ),
                   ],

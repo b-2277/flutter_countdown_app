@@ -1,8 +1,9 @@
 // lib/core/widgets/app_list_row.dart
 import 'package:flutter/material.dart';
+import 'smart_icon.dart';
 
 class AppListRow extends StatelessWidget {
-  final IconData icon;
+  final dynamic icon;
   final Color iconColor;
   final String title;
   final String? subtitle;
@@ -30,7 +31,7 @@ class AppListRow extends StatelessWidget {
             child: Row(
               children: [
                 // 左侧图标（统一尺寸 40）
-                Icon(icon, color: iconColor, size: 40),
+                SmartIcon(icon, color: iconColor, size: 40),
                 const SizedBox(width: 16),
                 // 中间标题和副标题
                 Expanded(

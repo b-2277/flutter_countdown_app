@@ -9,6 +9,7 @@ import '../../data/models/time_record.dart';
 import '../../data/repositories/activity_type_repo.dart';
 import '../../data/repositories/time_record_repo.dart';
 import '../../data/repositories/todo_repo.dart';
+import '../../core/widgets/smart_icon.dart'; // 👈 引入万能图标
 import 'quick_timer_screen.dart';
 
 class ActiveTimerData {
@@ -62,7 +63,6 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
   final AudioPlayer _audioPlayer = AudioPlayer();
   final FlutterLocalNotificationsPlugin _notificationsPlugin = FlutterLocalNotificationsPlugin();
 
-  // 👇 修改1：解开通知封印，让横幅可点击
   final AndroidNotificationDetails _androidDetails = const AndroidNotificationDetails(
       'timer_channel_id',
       '倒计时提醒',
@@ -71,8 +71,8 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
       priority: Priority.high,
       playSound: false,
       fullScreenIntent: true,
-      ongoing: false, // 允许滑动清除，允许点击
-      autoCancel: true // 点击后自动消失
+      ongoing: false,
+      autoCancel: true
   );
 
   @override
@@ -121,11 +121,9 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     await _notificationsPlugin.initialize(
       initSettings,
       onDidReceiveNotificationResponse: (NotificationResponse response) async {
-        // 1. 绝对关声音，清通知
         await _audioPlayer.stop();
         _notificationsPlugin.cancelAll();
 
-        // 2. 从 payload 拿身份证，直接删目标页
         String? payload = response.payload;
         if (payload != null && payload.isNotEmpty) {
           if (mounted) {
@@ -133,7 +131,12 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
           }
         }
 
-        // 👇 原来的第 3 步彻底删掉！绝不改 isAlarming 的状态！
+        int index = _activeTimers.indexWhere((e) => e.isAlarming);
+        if (index != -1) {
+          setState(() {
+            _activeTimers[index] = _activeTimers[index].copyWith(isAlarming: false);
+          });
+        }
       },
     );
 
@@ -171,7 +174,6 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
         final diff = task.targetEndTime!.difference(now).inSeconds;
 
         if (diff <= 0) {
-          // 归零：只标记响铃，留在活动页，不记账！
           final finished = task.copyWith(remainingSeconds: 0, isAlarming: true);
           updatedList.add(finished);
           newlyFinished.add(finished);
@@ -198,7 +200,6 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
       await _audioPlayer.play(AssetSource('alarm/alarm.wav'));
     } catch (e) {}
 
-    // 👇 修改3：把 todoId 塞进 payload 里！这是目标页被删的唯一凭证。
     await _notificationsPlugin.show(
       task.type.id.hashCode,
       "时间到！",
@@ -246,9 +247,7 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     });
   }
 
-  // 👇 修改4：铁律一！红方块只管记账和清活动页。绝不碰铃声和目标！
   void _finishTimer(ActiveTimerData task) {
-    // 1. 唯一记账点
     if (task.targetSeconds > task.remainingSeconds) {
       final record = TimeRecord(
         id: const Uuid().v4(),
@@ -259,12 +258,9 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
       context.read<TimeRecordRepo>().add(record);
     }
 
-    // 2. 清理活动页
     setState(() {
       _activeTimers.removeWhere((e) => e.type.id == task.type.id);
     });
-
-    // 3. 绝对不写 _audioPlayer.stop()，铃声必须由用户去点通知关！
   }
 
   String _formatTime(int seconds) {
@@ -311,7 +307,7 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
                       children: [
                         Opacity(
                           opacity: isRunning ? 0.7 : 1.0,
-                          child: Icon(type.icon, color: type.color, size: 32),
+                          child: SmartIcon(type.icon, color: type.color, size: 32), // 👈 换成 SmartIcon
                         ),
                         const SizedBox(height: 6),
                         Text(
@@ -369,7 +365,7 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
       ),
       child: Row(
         children: [
-          Icon(task.type.icon, color: task.type.color, size: 40),
+          SmartIcon(task.type.icon, color: task.type.color, size: 40), // 👈 换成 SmartIcon
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -400,33 +396,26 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
               ],
             ),
           ),
-
-          // 👇 判断是否已经归零，决定按钮样式
           Builder(
             builder: (context) {
               final isFinished = task.remainingSeconds <= 0;
-
               return Row(
                 children: [
-                  // 暂停/继续/完成按钮（归零后显示不可点击的绿三角）
                   Container(
                     width: 44, height: 44,
                     decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFFE0E0E0))),
                     child: IconButton(
                       padding: EdgeInsets.zero,
                       icon: Icon(
-                        isFinished
-                            ? Icons.play_arrow
-                            : (task.isPaused ? Icons.play_arrow : Icons.pause),
+                        isFinished ? Icons.play_arrow : (task.isPaused ? Icons.play_arrow : Icons.pause),
                         size: 24,
                       ),
                       color: task.isPaused ? Colors.green : const Color(0xFF5086CA),
-                      disabledColor: Colors.green, // 禁用时依然是绿色
+                      disabledColor: Colors.green,
                       onPressed: isFinished ? null : () => _togglePause(task),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  // 红方块按钮
                   Container(
                     width: 44, height: 44,
                     decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFFE0E0E0))),
@@ -454,7 +443,7 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
       ),
       child: const Row(
         children: [
-          Icon(Icons.timer_outlined, color: Colors.grey, size: 40),
+          Icon(Icons.timer_outlined, color: Colors.grey, size: 40), // 👈 原生组件不动它
           SizedBox(width: 12),
           Expanded(
             child: Text("当前无活动，点击下方图标开始", style: TextStyle(color: Colors.grey, fontSize: 15)),

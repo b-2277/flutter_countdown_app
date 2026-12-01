@@ -1,15 +1,17 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:uuid/uuid.dart';
+import '../../core/utils/icon_codec.dart';
 
 // 回调类型升级：直接传递 TodoItem 对象，让 TimerScreen 拿到所有信息（颜色、图标、时间）
-typedef TodoStartCallback = void Function(String todoId, String title, int minutes, IconData icon, Color color);
+typedef TodoStartCallback = void Function(String todoId, String title, int minutes, dynamic icon, Color color);
 
 class TodoItem {
   final String id;
   final String title;
-  final IconData icon;
+
+  /// Material 的 [IconData] 或 Font Awesome 的 `FaIconData`。
+  final dynamic icon;
   final Color color;
   final int targetMinutes;
 
@@ -22,26 +24,24 @@ class TodoItem {
   });
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'title': title,
-    'iconCodePoint': icon.codePoint,
-    'iconFontFamily': icon.fontFamily,
-    'colorValue': color.toARGB32(),
-    'targetMinutes': targetMinutes,
-  };
+        'id': id,
+        'title': title,
+        ...encodeIcon(icon),
+        'colorValue': color.toARGB32(),
+        'targetMinutes': targetMinutes,
+      };
 
   factory TodoItem.fromJson(Map<String, dynamic> json) => TodoItem(
-    id: json['id'],
-    title: json['title'],
-    icon: IconData(json['iconCodePoint'], fontFamily: json['iconFontFamily']),
-    color: Color(json['colorValue']),
-    targetMinutes: json['targetMinutes'] ?? 25,
-  );
+        id: json['id'],
+        title: json['title'],
+        icon: decodeIcon(json),
+        color: Color(json['colorValue']),
+        targetMinutes: json['targetMinutes'] ?? 25,
+      );
 }
 
 class TodoRepo extends ChangeNotifier {
   List<TodoItem> _todos = [];
-  final _uuid = const Uuid();
   static const String _storageKey = 'todo_list_data';
 
   TodoStartCallback? onStartTask;
