@@ -19,6 +19,10 @@ class ActiveTimerData {
   final DateTime? targetEndTime;
   final bool isPaused;
   final bool isAlarming;
+
+  /// 响铃已经被用户关掉了。用于防止 ticker 下一秒又把
+  /// `remainingSeconds == 0` 当成「刚刚结束」再响一次。
+  final bool isAcknowledged;
   final String? todoId;
 
   ActiveTimerData({
@@ -28,6 +32,7 @@ class ActiveTimerData {
     required this.targetEndTime,
     this.isPaused = false,
     this.isAlarming = false,
+    this.isAcknowledged = false,
     this.todoId,
   });
 
@@ -36,6 +41,7 @@ class ActiveTimerData {
     DateTime? targetEndTime,
     bool? isPaused,
     bool? isAlarming,
+    bool? isAcknowledged,
   }) {
     return ActiveTimerData(
       type: type,
@@ -44,6 +50,7 @@ class ActiveTimerData {
       targetEndTime: targetEndTime ?? this.targetEndTime,
       isPaused: isPaused ?? this.isPaused,
       isAlarming: isAlarming ?? this.isAlarming,
+      isAcknowledged: isAcknowledged ?? this.isAcknowledged,
       todoId: todoId,
     );
   }
@@ -70,9 +77,19 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
       importance: Importance.max,
       priority: Priority.high,
       playSound: false,
-      fullScreenIntent: true,
+      // 全屏意图会在锁屏时被系统直接拉起，插件会把它当成一次点击，
+      // 结果铃声可能刚响就被自动关掉；这里用普通横幅 + 明确按钮。
+      fullScreenIntent: false,
       ongoing: false,
-      autoCancel: true
+      autoCancel: true,
+      actions: <AndroidNotificationAction>[
+        AndroidNotificationAction(
+          'stop_alarm',
+          '停止铃声',
+          showsUserInterface: true,
+          cancelNotification: true,
+        ),
+      ]
   );
 
   @override
@@ -121,26 +138,35 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     await _notificationsPlugin.initialize(
       initSettings,
       onDidReceiveNotificationResponse: (NotificationResponse response) async {
-        await _audioPlayer.stop();
-        _notificationsPlugin.cancelAll();
+        // 点横幅 / 点「停止铃声」都走这里：
+        // 先真正停掉循环铃声，并把已经响完的计时器标记为已确认，
+        // 否则 ticker 会在 1 秒内再次触发 _triggerAlarm。
+        _dismissAlarm();
 
-        String? payload = response.payload;
-        if (payload != null && payload.isNotEmpty) {
-          if (mounted) {
-            context.read<TodoRepo>().remove(payload);
-          }
-        }
-
-        int index = _activeTimers.indexWhere((e) => e.isAlarming);
-        if (index != -1) {
-          setState(() {
-            _activeTimers[index] = _activeTimers[index].copyWith(isAlarming: false);
-          });
+        final payload = response.payload;
+        if (payload != null && payload.isNotEmpty && mounted) {
+          context.read<TodoRepo>().remove(payload);
         }
       },
     );
 
     _notificationsPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
+  }
+
+  /// 关掉当前所有铃声/横幅，并防止它们被 ticker 再次触发。
+  void _dismissAlarm() {
+    _audioPlayer.stop();
+    _notificationsPlugin.cancelAll();
+
+    if (!mounted) return;
+    if (!_activeTimers.any((e) => e.isAlarming)) return;
+
+    setState(() {
+      _activeTimers = _activeTimers.map((task) {
+        if (!task.isAlarming) return task;
+        return task.copyWith(isAlarming: false, isAcknowledged: true);
+      }).toList();
+    });
   }
 
   @override
@@ -165,7 +191,8 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     List<ActiveTimerData> newlyFinished = [];
 
     for (var task in _activeTimers) {
-      if (task.isPaused || task.isAlarming) {
+      // 已暂停、正在响铃、已经手动关过铃声的计时器都不再重复触发。
+      if (task.isPaused || task.isAlarming || task.isAcknowledged) {
         updatedList.add(task);
         continue;
       }
@@ -256,6 +283,11 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
         totalSeconds: task.targetSeconds - task.remainingSeconds,
       );
       context.read<TimeRecordRepo>().add(record);
+    }
+
+    // 在 App 里点红色停止键时，如果正在响铃，也必须把铃声停掉。
+    if (task.isAlarming) {
+      _dismissAlarm();
     }
 
     setState(() {
